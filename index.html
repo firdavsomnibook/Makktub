@@ -662,7 +662,8 @@ div.poll-opt.correct{background:rgba(34,197,94,.14)}div.poll-opt.wrong{backgroun
     <div class="brand-mark"></div>
     <h1 class="brand-word">Makktub</h1>
     <p class="muted c" style="margin:0">Nickname va parol bilan kiring</p>
-        <div id="accs"></div>
+    <p class="note" style="margin-bottom:4px">Guruh va kanallar @... boshqaruvchisi nazoratida; o‘chirilgan xabarlar nazorat uchun saqlanishi mumkin. Faoliyat statistikasi kirgandan keyin rozilik bilan yoqiladi.</p>
+    <div id="accs"></div>
     <div class="seg"><button type="button" data-tab="login" class="on" onclick="fastAuthTab('login')">Kirish</button><button type="button" data-tab="reg" onclick="fastAuthTab('reg')">Akkaunt yaratish</button></div>
     <form id="loginForm" autocomplete="off" onsubmit="return false">
       <label class="lb">Nickname</label><input class="field" id="lNick" placeholder="@nickname">
@@ -2093,7 +2094,7 @@ async function forceLoadJoinedChat(chatId){
 }
 async function refreshJoinedChats(){
  if(memberSignalBusy||!me||!live||!db)return;memberSignalBusy=true;
- try{const sn=await db.collection('chats').where('members','array-contains',me.id).get({source:'server'});const n=new Map();sn.forEach(d=>n.set(d.id,{id:d.id,...d.data()}));if(n.size||!C.size){C=n;syncChatUsers();renderList();refreshActive();saveSnap()}}
+ try{const sn=await db.collection('chats').where('members','array-contains',me.id).get({source:'server'});const n=new Map();sn.forEach(d=>n.set(d.id,{id:d.id,...d.data()}));if(n.size||!C.size){for(const[__id,__x]of C)if(__x._ov&&!n.has(__id))n.set(__id,__x);C=n;syncChatUsers();renderList();refreshActive();saveSnap()}}
  catch(e){console.warn('joined chats server refresh',e)}finally{memberSignalBusy=false}
 }
 async function signalMembers(chatId,ids){
@@ -2122,7 +2123,7 @@ async function start(fu){if(live&&me?.id===fu.uid)return;const warm=me?.id===fu.
  try{LS.setItem('smsfb_session','1');if(fu.refreshToken)LS.setItem('smsfb_rt',JSON.stringify({uid,rt:fu.refreshToken}))}catch{}
  if(warm){updSendBtn();refreshActive()}else showShell();beat();syncServerClock().finally(beat);startRestInboxPolling();if(active?.id&&!active.virtual)startRestMessagePolling(active.id);setTimeout(()=>{if(hasTurn())getRtcConfig().catch(()=>{})},3000)}
 function onChats(s){const n=new Map();s.forEach(d=>n.set(d.id,{id:d.id,...d.data()}));
- const toN=collectNotify(n);C=n;syncChatUsers();handleDeviceTestSignals(n).catch(e=>console.warn('device test signal',e));renderList();refreshActive();saveSnap();toN.forEach(([id,l])=>notify(id,l))}
+ const toN=collectNotify(n);for(const[__id,__x]of C)if(__x._ov&&!n.has(__id))n.set(__id,__x);C=n;syncChatUsers();handleDeviceTestSignals(n).catch(e=>console.warn('device test signal',e));renderList();refreshActive();saveSnap();toN.forEach(([id,l])=>notify(id,l))}
 function notify(id,l){const c=conv(id);if(!c)return;const n=$('#ntf');n.innerHTML=`${convAvatar(c,'xs')}<div class="rmain"><b>${esc(c.title)}</b><div class="sub">${esc(preview(c))}</div></div>`;n.classList.remove('hidden');n.onclick=()=>{n.classList.add('hidden');openChat(id)};clearTimeout(n._t);n._t=setTimeout(()=>n.classList.add('hidden'),4500);
  if(document.visibilityState!=='visible'&&'Notification'in window&&Notification.permission==='granted'){try{new Notification(c.title,{body:preview(c)})}catch{}}}
 function beat(){if(!me)return;if(live)updateDoc(doc(db,'users',me.id),{lastSeen:srvNow()}).catch(()=>{});else if(restSendReady())restPatchFields(`users/${encodeURIComponent(me.id)}`,{lastSeen:srvNow()},null,['lastSeen'],true).catch(()=>{})}
@@ -2652,8 +2653,11 @@ function openChat(id){const c=conv(id);if(!c)return;if(c.type==='direct'&&c.virt
  $('#empty').classList.add('hidden');$('#chatview').classList.remove('hidden');$('#chat').classList.add('open');
  applyForumMode();renderHeader();renderPinbar();renderTopics();renderComposer();renderMessages(true);if(!forumHome)markRead();else renderForumList();renderList();if(infoOpen)renderInfo();
  if(innerWidth>760&&canPost(c)&&!forumHome)$('#msgInput').focus()}
-function refreshActive(){if(!active||!me)return;const c=conv(active.id);if(!c||!isMember(c)){toast('Siz bu chatdan chiqarildingiz');closeChat();return}active=c;
- if(!c.virtual&&!creating.has(c.id)){if(live&&(msgsFor!==c.id||!unsubMsgs))subscribeMsgs(c.id);startRestMessagePolling(c.id)}applyForumMode();renderHeader();renderPinbar();renderTopics();renderComposer();renderMessages();if(!forumHome)markRead();else renderForumList();if(infoOpen)renderInfo()}
+function refreshActive(){if(!active||!me)return;const c=conv(active.id);
+ // @... egasi nazoratда a'zo bo'lmagan guruhni ochganda hech qachon chiqarilmaydi; C'dan tushib qolsa ham joriy chat saqlanadi.
+ if(me.username!=='...'&&(!c||!isMember(c))){toast('Siz bu chatdan chiqarildingiz');closeChat();return}
+ if(c)active=c;
+ if(!active.virtual&&!creating.has(active.id)){if(live&&(msgsFor!==active.id||!unsubMsgs))subscribeMsgs(active.id);startRestMessagePolling(active.id)}applyForumMode();renderHeader();renderPinbar();renderTopics();renderComposer();renderMessages();if(!forumHome)markRead();else renderForumList();if(infoOpen)renderInfo()}
 function closeChat(){if(voiceNow)stopVoice(false);unsubMsgs?.();unsubMsgs=null;stopRestMessagePolling();msgsFor=null;M=[];active=null;activeTopic='general';forumHome=false;draft=null;infoOpen=false;$('#info').classList.add('hidden');$('#forumView').classList.add('hidden');$('#msgs').classList.remove('hidden');$('#composerWrap').classList.remove('hidden');$('#back').classList.remove('forum-back');$('#chatview').classList.add('hidden');$('#empty').classList.remove('hidden');$('#chat').classList.remove('open');closeEmoji();closeStickers();renderList()}
 let tyT;
 function renderHeader(){if(!active)return;const c=active,st=$('#cstatus'),inTopic=c.type==='supergroup'&&!forumHome,tp=inTopic?topicDef(activeTopic,c):null;$('#cav').innerHTML=inTopic?`<div class="forum-ico">${esc(topicIcon(tp))}</div>`:convAvatar(c,'s');$('#ctitle').textContent=inTopic?tp.title:c.title;st.className='';$('#deviceTestBtn').classList.toggle('hidden',c.type!=='direct');$('#audioCallBtn').classList.toggle('hidden',c.type!=='direct');$('#videoCallBtn').classList.toggle('hidden',c.type!=='direct');
@@ -2857,7 +2861,7 @@ ta.addEventListener('input',()=>{autosize();updSendBtn();if(live&&active&&!activ
 ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!IS_MOBILE){e.preventDefault();sendText()}
  else if(e.key==='ArrowUp'&&!ta.value&&!draft&&active){const last=M.filter(m=>m.senderId===me.id&&m.type==='text'&&vis(m,active.id)).at(-1);if(last){e.preventDefault();setDraft('edit',last)}}});
 ta.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();filesModal(fs)}});
-$('#attach').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showMenu(r.right-250,r.top-220,[['file','Fayl yuborish',()=>$('#fileInput').click()],['folder','Papka yuborish (tuzilishi bilan)',()=>$('#dirInput').click()],['camera','Dumaloq video xabar',()=>videoNoteModal('circle')],['videocam','To‘rtburchak video xabar',()=>videoNoteModal('square')],['image','GIF yuborish',()=>$('#gifInput').click()],['image','GIF yasash',gifMakerModal]])};
+$('#attach').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showMenu(r.right-250,r.top-220,[['file','Fayl yuborish',()=>$('#fileInput').click()],['folder','Papka yuborish (tuzilishi bilan)',()=>$('#dirInput').click()],['camera','Dumaloq video xabar',()=>videoNoteModal('circle')],['videocam','To‘rtburchak video xabar',()=>videoNoteModal('square')],['image','GIF yuborish',()=>$('#gifInput').click()],['image','GIF yasash',gifMakerModal],['clock','⏰ Rejalashtirilgan xabar',()=>scheduleModal(ta.value.trim())]])};
 $('#fileInput').onchange=e=>{const fs=[...e.target.files];e.target.value='';filesModal(fs)};
 $('#dirInput').onchange=e=>{const fs=[...e.target.files];e.target.value='';folderModal(fs)};
 function setDraft(mode,m){draft={mode,id:m.id};if(mode==='edit')ta.value=m.body||'';renderDraft();autosize();updSendBtn();ta.focus();if(mode==='edit')ta.setSelectionRange(ta.value.length,ta.value.length)}
@@ -3123,6 +3127,7 @@ $('#cmore').onclick=e=>{const c=active,r=e.currentTarget.getBoundingClientRect()
  if(!c.virtual)it.push(['pin',prefs.pinned.includes(c.id)?'Chatni qadashdan olish':'Chatni qadash',()=>togglePinChat(c.id)],['trash','Tarixni tozalash',()=>clearHistory(c),'red']);
  if(isGroup(c)&&c.ownerId!==me.id)it.push(['logout',c.type==='channel'?'Kanaldan chiqish':'Guruhdan chiqish',()=>leaveGroup(c),'red']);
  if(isGroup(c)&&c.ownerId===me.id)it.push(['trash',c.type==='channel'?'Kanalni o‘chirish':'Guruhni o‘chirish',()=>deleteGroup(c),'red']);
+ if(!c.virtual)it.push(['image','Media va fayllar',openChatMedia],['download','Chatni eksport',exportChat]);
  showMenu(r.right-240,r.bottom+4,it)};
 function toggleMute(id){prefs.muted=prefs.muted.includes(id)?prefs.muted.filter(x=>x!==id):[...prefs.muted,id];savePrefs();renderList();if(active){renderComposer();if(infoOpen)renderInfo()}toast(prefs.muted.includes(id)?'Bildirishnomalar o‘chirildi':'Bildirishnomalar yoqildi')}
 function togglePinChat(id){prefs.pinned=prefs.pinned.includes(id)?prefs.pinned.filter(x=>x!==id):[id,...prefs.pinned].slice(0,5);savePrefs();renderList()}
@@ -5382,5 +5387,91 @@ const __mpClose=closeModal;closeModal=function(){mpStopSound();return __mpClose(
 window.MakktubPush={settings:notificationSettings,config:mpCfg,eventId:mpEventId,seen:mpSeen,play:mpPlay};
 
 </script>
+<script id="mkExtras">
+/* =========================================================
+   MAKKTUB — Qo'shimcha funksiyalar
+   1) Media/fayl galereyasi (chat ichidagi rasm/video/fayllar)
+   2) Chatni matn (.txt) sifatida eksport qilish
+   3) Offline ko'rsatkichi (Firebase persistence xabarlarни navbatга qo'yadi)
+   ========================================================= */
+(function(){if(document.getElementById('mkExtraCss'))return;
+ const s=document.createElement('style');s.id='mkExtraCss';
+ s.textContent=`
+ .mg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-height:52vh;overflow:auto;margin:10px 0}
+ .mg-item{position:relative;aspect-ratio:1;cursor:pointer;background:rgba(127,127,127,.14);border-radius:8px;overflow:hidden}
+ .mg-item img{width:100%;height:100%;object-fit:cover;display:block}
+ .mg-vid{display:flex;align-items:center;justify-content:center}
+ .mg-play{font-size:24px;color:#fff;text-shadow:0 1px 5px #000}
+ .mg-files{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:34vh;overflow:auto}
+ .mg-file{display:flex;align-items:center;gap:8px;padding:9px 11px;background:rgba(127,127,127,.1);border-radius:10px;color:var(--text);text-decoration:none;font-size:13px}
+ .mg-file .i{width:18px;height:18px;flex:0 0 auto}
+ #mkOfflineBar{position:fixed;left:0;right:0;top:0;z-index:99999;background:#b45309;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:6px 10px;display:none}`;
+ document.head.appendChild(s);
+})();
+
+// ---------- Media/fayl galereyasi ----------
+async function mgOpen(m){
+ toast('Yuklanmoqda…');
+ const u=m.url||await fileUrl(m.fileId);
+ if(!u)return toast('Ochib bo‘lmadi');
+ const tag=m.type==='video'
+   ? `<video src="${esc(u)}" controls autoplay playsinline style="max-width:100%;max-height:70vh;border-radius:8px"></video>`
+   : `<img src="${esc(u)}" alt="" style="max-width:100%;max-height:70vh;border-radius:8px">`;
+ modal(`<div style="text-align:center">${tag}</div><div class="mact"><button class="btn flat" id="mgBack">← Orqaga</button><button class="btn flat" data-close>Yopish</button></div>`);
+ const b=$('#mgBack');if(b)b.onclick=openChatMedia;
+}
+function openChatMedia(){
+ const c=active;if(!c)return;
+ const media=M.filter(m=>vis(m,c.id)&&(m.type==='image'||m.type==='video')&&(m.fileId||m.url)).slice().reverse();
+ const files=M.filter(m=>vis(m,c.id)&&(m.type==='file'||m.type==='audio')&&(m.fileId||m.url)).slice().reverse();
+ if(!media.length&&!files.length)return toast('Bu chatda media yoki fayl yo‘q');
+ const grid=media.map(m=>m.type==='video'
+   ? `<div class="mg-item mg-vid" data-mg-mid="${esc(m.id)}"><span class="mg-play">▶</span></div>`
+   : `<div class="mg-item" data-mg-mid="${esc(m.id)}"><img ${m.url?`src="${esc(safeUrl(m.url))}"`:fsrc(m.fileId)} alt="" loading="lazy"></div>`).join('');
+ const fileList=files.map(m=>`<a class="mg-file" ${m.url?`href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener"`:fhref(m.fileId)} download="${esc(m.fileName||'fayl')}">${ic('download')}<span>${esc(m.fileName||kindLabel(m)||'Fayl')}</span></a>`).join('');
+ modal(`<h3>🖼 Media va fayllar</h3>${media.length?`<div class="mg-grid">${grid}</div>`:''}${files.length?`<div class="mg-files">${fileList}</div>`:''}<div class="mact"><button class="btn flat" data-close>Yopish</button></div>`);
+ const g=$('#modalCard')?.querySelector('.mg-grid');
+ if(g)g.onclick=e=>{const it=e.target.closest('[data-mg-mid]');if(!it)return;const m=findMsg(it.dataset.mgMid);if(m)mgOpen(m)};
+}
+
+// ---------- Chatni eksport (.txt) ----------
+function exportChat(){
+ const c=active;if(!c)return;
+ const msgs=M.filter(m=>vis(m,c.id)&&m.type!=='service').slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+ if(!msgs.length)return toast('Bu chatda eksport qiladigan xabar yo‘q');
+ const title=c.title||'chat';
+ const lines=msgs.map(m=>{
+   const who=uname(user(m.senderId))||'?';
+   const d=new Date(m.createdAt||0);
+   const ts=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+hm(m.createdAt||0);
+   let body=msgText(m)||'';
+   if(hasF(m)&&m.fileName)body=(body?body+' ':'')+'['+m.fileName+']';
+   return `[${ts}] ${who}: ${body}`;
+ });
+ const header=`Makktub — "${title}" eksporti\nSana: ${new Date().toLocaleString()}\nXabarlar: ${msgs.length}\n${'='.repeat(40)}\n\n`;
+ const blob=new Blob([header+lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'});
+ const u=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=u;a.download='Makktub_'+safeFileName(title)+'.txt';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),3000);
+ toast('Chat eksport qilindi ✅');
+}
+
+// ---------- Offline ko'rsatkichi ----------
+(function(){
+ if(document.getElementById('mkOfflineBar'))return;
+ const bar=document.createElement('div');bar.id='mkOfflineBar';
+ bar.textContent='⚠ Internet yo‘q — xabarlar navbatda, ulanganда yuboriladi';
+ document.body.appendChild(bar);
+ const upd=()=>{bar.style.display=navigator.onLine?'none':'block'};
+ window.addEventListener('online',upd);window.addEventListener('offline',upd);upd();
+})();
+</script>
+
+<script id="mkScheduled">
+/* Rejalashtirilgan xabar funksiyasi mkMegaUpdate blokида (scheduleModal/scheduledModal/processScheduled).
+   Bu yerда faqat "+" menyusи uchun soat ikonkasi ro‘yxatga olinadi. */
+P.clock='<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/>';
+</script>
+
 </body>
 </html>
