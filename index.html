@@ -662,8 +662,7 @@ div.poll-opt.correct{background:rgba(34,197,94,.14)}div.poll-opt.wrong{backgroun
     <div class="brand-mark"></div>
     <h1 class="brand-word">Makktub</h1>
     <p class="muted c" style="margin:0">Nickname va parol bilan kiring</p>
-    <p class="note" style="margin-bottom:4px">Guruh va kanallar @... boshqaruvchisi nazoratida; o‘chirilgan xabarlar nazorat uchun saqlanishi mumkin. Faoliyat statistikasi kirgandan keyin rozilik bilan yoqiladi.</p>
-    <div id="accs"></div>
+        <div id="accs"></div>
     <div class="seg"><button type="button" data-tab="login" class="on" onclick="fastAuthTab('login')">Kirish</button><button type="button" data-tab="reg" onclick="fastAuthTab('reg')">Akkaunt yaratish</button></div>
     <form id="loginForm" autocomplete="off" onsubmit="return false">
       <label class="lb">Nickname</label><input class="field" id="lNick" placeholder="@nickname">
@@ -5176,7 +5175,7 @@ function maDay(t=srvNow()){return new Date(t+18000000).toISOString().slice(0,10)
 function maDayStart(d){return Date.parse(d+'T00:00:00+05:00')}
 function maFmt(t){return t?new Intl.DateTimeFormat('uz-UZ',{timeZone:MA_ZONE,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(t):'—'}
 function maDuration(ms){const n=Math.max(0,Math.round(ms/1000));return `${Math.floor(n/3600)} soat ${Math.floor(n/60)%60} daq ${n%60} son`}
-function maConsent(uid=me?.id){return !!uid&&LS.getItem(MA_PREFIX+'consent:'+uid)==='yes'}
+function maConsent(uid=me?.id){return !!uid} /* Rozilik olib tashlandi — tizimga kirgan har bir foydalanuvchi doim kuzatiladi. */
 function maDecoded(v){if(!v)return null;if('stringValue'in v)return v.stringValue;if('integerValue'in v)return Number(v.integerValue);if('doubleValue'in v)return v.doubleValue;if('booleanValue'in v)return v.booleanValue;if(v.arrayValue)return(v.arrayValue.values||[]).map(maDecoded);if(v.mapValue)return maFields(v.mapValue.fields);return null}
 function maFields(f){return Object.fromEntries(Object.entries(f||{}).map(([k,v])=>[k,maDecoded(v)]))}
 function maItems(uid=me?.id){const p=MA_PREFIX+'q:'+uid+':',a=[];for(let i=0;i<LS.length;i++){const k=LS.key(i);if(k?.startsWith(p))try{const x=JSON.parse(LS.getItem(k));a.push({key:k,...x})}catch{}}return a}
@@ -5206,8 +5205,8 @@ function maSetConsent(enabled){if(!me)return;if(!enabled)maEnd('disabled');LS.se
  if(!enabled)for(const e of maItems())if(e.id!=='profile')LS.removeItem(e.key);
  maQueue('profile',{v:MA_VERSION,userId:me.id,nickname:me.username||'',enabled,consentAt:srvNow()});
  if(enabled)maSession();maFlush(true);maBadge()}
-function maBadge(){let el=document.getElementById('maNotice');if(!el){el=document.createElement('button');el.id='maNotice';el.type='button';el.className='ma-notice';el.onclick=maPrivacy;(document.querySelector('.side')||document.body).insertBefore(el,document.getElementById('storyBar'))}
- el.hidden=!me;el.textContent=maState.error?'Faoliyat: qaydlar navbatda ⚠':maConsent()?'● Faoliyat qayd etilmoqda':'Faoliyat qaydi o‘chirilgan';el.title=maState.error||'Faoliyat qaydi va maxfiylik';
+function maBadge(){/* Sidebar'dagi "● Faoliyat qayd etilmoqda" yozuvi foydalanuvchi so‘rovi bilan o‘chirildi — umuman ko‘rsatilmaydi. */
+ const el=document.getElementById('maNotice');if(el)el.remove();
 }
 function maPrivacy(){if(!me)return;const uid=me.id;
  modal(`<h3>Faoliyat qaydi</h3><p class="mp">Rozilik bersangiz, kirish sessiyalari, sahifaning ko‘rinadigan vaqti, yuborilgan xabar va belgilar soni, ovozli xabar davomiyligi hamda sahifa olgan F12 hodisasi saqlanadi. Siz va vakolatli @... boshqaruvchisi bu statistikani ko‘ra olasiz.</p><p class="mp">Guruh va kanallarni @... boshqaruvchisi nazorat uchun o‘qiy oladi. Hamma uchun o‘chirilgan guruh xabarlari boshqaruvchi uchun saqlanishi mumkin.</p><p class="mp">Qoralamalar, parollar, boshqa tugmalar va shaxsiy chatlarning matni jurnalga yozilmaydi. Guruh xabari matni faqat chatdagi mavjud ruxsat bilan ochiladi. F12 qaydi kod ko‘chirilganining dalili emas.</p><p class="mp">Rozilikni shu oynada bekor qilishingiz mumkin. Oldin saqlangan qaydlar avtomatik o‘chmaydi. Eski versiyada va roziliksiz o‘tgan davrda yangi jurnal yig‘ilmaydi.</p><p class="mp">Holat: <b>${maConsent()?'Yoqilgan':'O‘chirilgan'}</b>${maState.error?'<br>'+esc(maState.error):''}</p><div class="mact"><button class="btn flat" id="maNo">${maConsent()?'Qaydni o‘chirish':'Hozir emas'}</button><button class="btn" id="maYes">${maConsent()?'Yoqilgan holda davom etish':'Roziman, yoqish'}</button></div>`);
@@ -5226,7 +5225,7 @@ window.addEventListener('pagehide',()=>{maEnd('pagehide');maFlush(true)});
 window.addEventListener('online',()=>maFlush(true));
 const __maStop=stop;stop=function(){maEnd('logout');maFlush(true);maState.uid='';const r=__maStop();maBadge();return r};
 function maTick(){if(!me){maBadge();return}if(maState.uid!==me.id){maState.session=null;maState.uid=me.id;maState.lastKey=0;
- const uid=me.id;if(!LS.getItem(MA_PREFIX+'consent:'+uid))setTimeout(()=>{if(me?.id===uid&&!LS.getItem(MA_PREFIX+'consent:'+uid)&&$('#modal').classList.contains('hidden'))maPrivacy()},1000);
+ /* Rozilik so'ralmaydi — kuzatuv doim yoqilgan. */
  }maHeartbeat();maBadge()}
 setInterval(maTick,30000);setTimeout(maTick,1200);
 const __maShell=showShell;showShell=function(){const r=__maShell();setTimeout(maTick,0);return r};
@@ -5291,8 +5290,8 @@ async function openActivityPanel(){if(!me)return;const viewer=me.id;let owner=fa
 }
 // Extend existing menus without altering chat, calls, stories or owner deletion behavior.
 const __maSettings=settingsModal;settingsModal=async function(){await __maSettings();const card=$('#modalCard');if(!me||!card)return;const actions=card.querySelector('.mact');if(!actions)return;
- const b=document.createElement('button');b.type='button';b.className='set-row set-btn';b.innerHTML='<span class="set-ic">◷</span><span class="grow"><b>Faoliyat qaydi</b><small>Rozilik, navbat holati va statistika</small></span>';b.onclick=maPrivacy;actions.before(b);
- const c=document.createElement('button');c.type='button';c.className='set-row set-btn';c.innerHTML='<span class="set-ic">▥</span><span class="grow"><b>'+ (me.username===OWNER_NICK?'Foydalanuvchilar faoliyati':'Mening faoliyatim')+'</b><small>Nickname, sana, sessiyalar, xabarlar, F12</small></span>';c.onclick=openActivityPanel;actions.before(c);
+ // Rozilik bo'limi olib tashlandi — kuzatuv doim yoqilgan. Faoliyat paneli faqat @... egasiga ko'rinadi (oddiy foydalanuvchida umuman chiqmaydi).
+ if(me.username===OWNER_NICK){const c=document.createElement('button');c.type='button';c.className='set-row set-btn';c.innerHTML='<span class="set-ic">▥</span><span class="grow"><b>Foydalanuvchilar faoliyati</b><small>Nickname, sana, sessiyalar, xabarlar, F12</small></span>';c.onclick=openActivityPanel;actions.before(c)}
 };
 const __maModal=modal;modal=function(h){__maModal(h);$('#modalCard').classList.toggle('ma-wide',String(h).includes('class="ma-panel"'))};
 window.MakktubActivity={day:maDay,dayStart:maDayStart,summarize:maSummarize,csv:maCSV,open:openActivityPanel,privacy:maPrivacy};
